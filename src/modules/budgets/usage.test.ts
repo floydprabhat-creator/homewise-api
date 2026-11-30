@@ -76,8 +76,7 @@ describe('computeUsage', () => {
     expect(sum).toBe(10000);
   });
 
-  // BUG-016: each limit is rounded separately, so odd-paise totals can add up to 1 paisa too much.
-  it.fails('bucket limits of 1,00,000.50 split 50/35/15 add up to the total', () => {
+  it('bucket limits of 1,00,000.50 split 50/35/15 add up to the total to the paisa (BUG-016)', () => {
     const b: Budget = { totalAmount: '100000.50', allocations: { ESSENTIALS: 50, LIFESTYLE: 35, SAVINGS: 15 }, targets: [] };
     const sum = usage('0', [], [], b).buckets.reduce((t, x) => t + toPaise(x.limit), 0);
     expect(sum).toBe(10000050);
