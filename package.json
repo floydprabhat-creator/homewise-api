@@ -22,7 +22,7 @@
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.5",
-    "drizzle-orm": "^0.44.0",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.1",
     "file-type": "^22.2.0",
