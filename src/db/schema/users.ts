@@ -1,4 +1,4 @@
-import { index, pgTable, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns.js';
 
 export const users = pgTable(
@@ -12,6 +12,8 @@ export const users = pgTable(
     avatarKey: text('avatar_key'),
     /** Sessions issued before this are rejected, so changing the password signs out other devices. */
     passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
+    /** Sessions carry the version they were issued under; logging out bumps it, which ends every session of the user. */
+    tokenVersion: integer('token_version').notNull().default(0),
     ...timestamps,
   },
   (t) => [uniqueIndex('users_email_idx').on(t.email)],

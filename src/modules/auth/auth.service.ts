@@ -1,4 +1,5 @@
 import { withTransaction } from '../../db/transaction.js';
+import { verifySessionToken } from '../../lib/jwt.js';
 import { comparePassword, hashPassword } from '../../lib/password.js';
 import type { User } from '../../db/schema/index.js';
 import { AppError } from '../../utils/app-error.js';
@@ -26,6 +27,9 @@ const emailTaken = () => AppError.conflict('An account with this email already e
 // Compared against when the email is unknown, so both failure paths take the same time.
 const DUMMY_HASH = '$2b$12$GmIJjUL3Q6BtpHzRscbPk.sZ4O1TK4SAEn/yP1iXOTpNjPymVqoxa';
 
+/** What login, register and password reset hand back: the public session, and the version the new cookie must carry. */
+type IssuedSession = { session: SessionContext; tokenVersion: number };
+
 function toSessionContext(user: User, membership: Membership): SessionContext {
   return {
     user: { id: user.id, name: user.name, email: user.email, avatarUrl: avatarUrl(user.id, user.avatarKey), createdAt: user.createdAt },
@@ -35,14 +39,17 @@ function toSessionContext(user: User, membership: Membership): SessionContext {
   };
 }
 
-export async function register(input: RegisterInput): Promise<SessionContext> {
+export async function register(input: RegisterInput): Promise<IssuedSession> {
   if (await usersRepository.findByEmail(input.email)) throw emailTaken();
 
   const passwordHash = await hashPassword(input.password);
 
   try {
     const data = { name: input.name, email: input.email, passwordHash };
-    if (!input.inviteToken) return toSessionContext(await usersRepository.create(data), undefined);
+    if (!input.inviteToken) {
+      const user = await usersRepository.create(data);
+      return { session: toSessionContext(user, undefined), tokenVersion: user.tokenVersion };
+    }
 
     // Signing up from an invite: the account and the membership are created together, or neither is.
     const user = await withTransaction(async (tx) => {
@@ -50,7 +57,7 @@ export async function register(input: RegisterInput): Promise<SessionContext> {
       await invitesService.acceptForNewUser(input.inviteToken!, created, tx);
       return created;
     });
-    return toSessionContext(user, await householdsRepository.findActiveMembership(user.id));
+    return { session: toSessionContext(user, await householdsRepository.findActiveMembership(user.id)), tokenVersion: user.tokenVersion };
   } catch (err) {
     // Two signups with the same email at the same moment: the unique index rejects the second.
     if (isUniqueViolation(err, 'users_email_idx')) throw emailTaken();
@@ -58,13 +65,13 @@ export async function register(input: RegisterInput): Promise<SessionContext> {
   }
 }
 
-export async function login(input: LoginInput): Promise<SessionContext> {
+export async function login(input: LoginInput): Promise<IssuedSession> {
   const user = await usersRepository.findByEmail(input.email);
   const passwordOk = await comparePassword(input.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !passwordOk) throw invalidCredentials();
 
   const membership = await householdsRepository.findActiveMembership(user.id);
-  return toSessionContext(user, membership);
+  return { session: toSessionContext(user, membership), tokenVersion: user.tokenVersion };
 }
 
 export function sendPasswordResetCode(input: PasswordResetCodeInput) {
@@ -72,9 +79,9 @@ export function sendPasswordResetCode(input: PasswordResetCodeInput) {
 }
 
 /** Forgot password: sets the new password, then signs this device in like a login. */
-export async function resetPassword(input: ResetPasswordInput): Promise<SessionContext> {
+export async function resetPassword(input: ResetPasswordInput): Promise<IssuedSession> {
   const user = await usersService.resetPassword(input);
-  return toSessionContext(user, await householdsRepository.findActiveMembership(user.id));
+  return { session: toSessionContext(user, await householdsRepository.findActiveMembership(user.id)), tokenVersion: user.tokenVersion };
 }
 
 export async function getSessionContext(userId: string): Promise<SessionContext> {
@@ -87,16 +94,28 @@ export async function getSessionContext(userId: string): Promise<SessionContext>
 }
 
 /**
- * Used by requireAuth on every request. Returns null when the user no longer exists, or when the
- * token was issued before their last password change (that signs out every other device).
+ * Used by requireAuth on every request. Returns null when the user no longer exists, when the token
+ * belongs to an older session version (the user logged out), or when it was issued before their last
+ * password change (that signs out every other device).
  */
-export async function resolveSession(userId: string, issuedAtMs: number): Promise<SessionAuth | null> {
+export async function resolveSession(userId: string, issuedAtMs: number, tokenVersion: number): Promise<SessionAuth | null> {
   const [user, membership] = await Promise.all([
     usersRepository.findById(userId),
     householdsRepository.findActiveMembership(userId),
   ]);
   if (!user) return null;
+  if (tokenVersion !== user.tokenVersion) return null;
   // Compared to the millisecond, so a session issued in the same second just before the change is signed out too.
   if (user.passwordChangedAt && issuedAtMs < user.passwordChangedAt.getTime()) return null;
-  return { userId, householdId: membership?.household.id ?? null, role: membership?.role ?? null };
+  return { userId, householdId: membership?.household.id ?? null, role: membership?.role ?? null, tokenVersion: user.tokenVersion };
+}
+
+/**
+ * Logout: ends every session of the user, so a copied or stolen cookie stops working too. A missing,
+ * invalid or already-revoked token does nothing.
+ */
+export async function revokeSession(token: unknown): Promise<void> {
+  if (typeof token !== 'string' || !token) return;
+  const verified = verifySessionToken(token);
+  if (verified) await usersRepository.bumpTokenVersion(verified.userId, verified.tokenVersion);
 }

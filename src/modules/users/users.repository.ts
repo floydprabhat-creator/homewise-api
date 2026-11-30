@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { users, type NewUser } from '../../db/schema/index.js';
 import type { DbClient } from '../../db/types.js';
@@ -30,4 +30,15 @@ export async function setAvatarKey(id: string, avatarKey: string | null) {
 
 export async function updatePassword(id: string, passwordHash: string, changedAt: Date) {
   await db.update(users).set({ passwordHash, passwordChangedAt: changedAt }).where(eq(users.id, id));
+}
+
+/**
+ * Ends every session of the user. Only bumps when `expectedVersion` is still current, so two logouts
+ * at once (or an old token) count once.
+ */
+export async function bumpTokenVersion(id: string, expectedVersion: number) {
+  await db
+    .update(users)
+    .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+    .where(and(eq(users.id, id), eq(users.tokenVersion, expectedVersion)));
 }

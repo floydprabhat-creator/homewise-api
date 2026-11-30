@@ -28,9 +28,9 @@ export async function sendPasswordCode(req: Request, res: Response) {
 }
 
 export async function changePassword(req: Request, res: Response) {
-  const { userId } = getSession(req);
+  const { userId, tokenVersion } = getSession(req);
   await usersService.changePassword(userId, req.body);
   // Issued after the change, so this device stays signed in while every other one is signed out.
-  setSessionCookie(res, userId);
+  setSessionCookie(res, userId, tokenVersion);
   res.status(204).end();
 }

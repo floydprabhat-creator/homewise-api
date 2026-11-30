@@ -47,6 +47,12 @@ describe('app', () => {
     expect(res.status).toBe(400);
   });
 
+  it('logout works without a session and clears the cookie', async () => {
+    const res = await request(app).post('/api/auth/logout');
+    expect(res.status).toBe(204);
+    expect(res.headers['set-cookie']?.[0]).toMatch(/hw_session=;/);
+  });
+
   it('login validates its body', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'not-an-email', password: '' });
     expect(res.status).toBe(400);
