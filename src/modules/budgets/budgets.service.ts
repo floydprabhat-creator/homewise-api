@@ -4,7 +4,6 @@ import { logger } from '../../lib/logger.js';
 import { BUCKETS } from '../../domain/constants.js';
 import { AppError } from '../../utils/app-error.js';
 import type { AuthContext } from '../../utils/auth.js';
-import { currentMonthIST } from '../../utils/dates.js';
 import { formatINR, monthName } from '../../utils/format.js';
 import { toHundredths } from '../../utils/money.js';
 import * as categoriesRepository from '../categories/categories.repository.js';
@@ -15,6 +14,7 @@ import type { UpsertBudgetInput } from './budgets.schemas.js';
 import { RECOMMENDED_SPLIT } from './recommendation.js';
 import * as thresholdsService from './thresholds.service.js';
 import * as usageService from './usage.service.js';
+import { assertBudgetMonthEditable } from './budget-month.js';
 
 export function getRecommendation() {
   return RECOMMENDED_SPLIT;
@@ -28,11 +28,9 @@ export async function getByMonth(auth: AuthContext, month: string) {
   return { month, budget: budget ?? null, usage };
 }
 
-/** Rejects past months, unknown or archived target categories, and targets that overflow their bucket. */
+/** Rejects past or too-far-ahead months, unknown or archived target categories, and targets that overflow their bucket. */
 async function assertValid(householdId: string, month: string, input: UpsertBudgetInput, client: DbClient) {
-  if (month < currentMonthIST()) {
-    throw new AppError(409, 'PAST_MONTH', "Budgets for past months can't be changed");
-  }
+  assertBudgetMonthEditable(month);
 
   const ids = input.targets.map((t) => t.categoryId);
   if (new Set(ids).size !== ids.length) {
