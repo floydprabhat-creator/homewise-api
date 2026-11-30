@@ -45,6 +45,11 @@ describe('app', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('register refuses a NUL character in the name with a 400 (BUG-005)', async () => {
+    const res = await request(app).post('/api/auth/register').send({ name: 'a\u0000b', email: 'nul@example.com', password: 'Str0ng!Passw0rd' });
+    expect(res.status).toBe(400);
+  });
+
   // BUG-014: an oversized body currently returns 500; remove `.fails` once the error handler maps it to 413.
   it.fails('a body over 100 KB returns 413', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'a@b.com', password: 'x'.repeat(200_000) });
