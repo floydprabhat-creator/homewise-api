@@ -22,6 +22,14 @@ describe('app', () => {
     expect(res.body).toEqual({ status: 'unavailable' });
   });
 
+  it('every API response carries the security headers and is not cached (BUG-008, BUG-009)', async () => {
+    const res = await request(app).get('/api/nope');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   it('unknown routes return JSON 404', async () => {
     const res = await request(app).get('/api/nope');
     expect(res.status).toBe(404);
