@@ -50,6 +50,13 @@
       "when": 1793432062179,
       "tag": "0006_invite_name",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796023630676,
+      "tag": "0007_user_token_version",
+      "breakpoints": true
     }
   ]
 }

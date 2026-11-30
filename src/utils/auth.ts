@@ -7,6 +7,8 @@ export type SessionAuth = {
   userId: string;
   householdId: string | null;
   role: Role | null;
+  /** The user's current session version; a new session cookie must carry it. */
+  tokenVersion: number;
 };
 
 /** Auth for household-scoped routes: always has a household. */

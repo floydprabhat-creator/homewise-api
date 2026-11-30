@@ -10,8 +10,8 @@ const baseOptions: CookieOptions = {
   path: '/',
 };
 
-export function setSessionCookie(res: Response, userId: string) {
-  res.cookie(SESSION_COOKIE, signSessionToken(userId), { ...baseOptions, maxAge: SESSION_TTL_MS });
+export function setSessionCookie(res: Response, userId: string, tokenVersion: number) {
+  res.cookie(SESSION_COOKIE, signSessionToken(userId, tokenVersion), { ...baseOptions, maxAge: SESSION_TTL_MS });
 }
 
 export function clearSessionCookie(res: Response) {
