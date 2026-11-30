@@ -45,9 +45,9 @@ describe('app', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  // BUG-014: an oversized body currently returns 500; remove `.fails` once the error handler maps it to 413.
-  it.fails('a body over 100 KB returns 413', async () => {
+  it('a body over 100 KB returns 413 (BUG-014)', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'a@b.com', password: 'x'.repeat(200_000) });
     expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 });
