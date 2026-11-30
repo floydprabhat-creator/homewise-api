@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { isProduction } from '../../config/env.js';
 import { jobs } from '../../jobs/registry.js';
+import { cronRateLimit } from '../../middleware/rate-limit.js';
 import { requireCronSecret } from '../../middleware/require-cron-secret.js';
 import { validate } from '../../middleware/validate.js';
 import { todayIST } from '../../utils/dates.js';
@@ -11,6 +12,7 @@ export const internalRouter = Router();
 
 internalRouter.post(
   '/jobs/:name/run',
+  cronRateLimit,
   requireCronSecret,
   validate({ params: jobNameSchema, body: runJobBodySchema }),
   async (req, res) => {
