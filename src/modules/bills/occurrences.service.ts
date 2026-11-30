@@ -22,14 +22,18 @@ type OccurrenceRow = Awaited<ReturnType<typeof occurrencesRepository.list>>[numb
 
 const notFound = () => AppError.notFound('Bill not found');
 
-/** Adds the calculated status and the responsible person (assignee, or the head when unassigned). */
-function decorate(rows: OccurrenceRow[], members: Member[], today: string) {
+/**
+ * Adds the calculated status, the responsible person (assignee, or the head when unassigned) and
+ * whether the person who paid has since left (`paidBy.isFormerMember`, like spending entries).
+ */
+export function decorate(rows: OccurrenceRow[], members: Member[], today: string) {
   const headId = members.find((m) => m.role === 'HEAD')?.userId ?? null;
   const names = new Map(members.map((m) => [m.userId, m.name]));
   return rows.map((row) => {
     const responsibleUserId = row.assigneeId ?? headId;
     return {
       ...row,
+      paidBy: row.paidBy ? { ...row.paidBy, isFormerMember: !names.has(row.paidBy.id) } : null,
       displayStatus: getOccurrenceStatus(row, row.bill.remindDaysBefore, today),
       responsibleUserId,
       responsibleName: (responsibleUserId && names.get(responsibleUserId)) ?? 'Former member',
