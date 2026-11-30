@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromPaise, percentOf, toHundredths, toPaise } from './money.js';
+import { allocatePaise, fromPaise, percentOf, toHundredths, toPaise } from './money.js';
 
 describe('money', () => {
   it('toPaise avoids float drift', () => {
@@ -14,9 +14,26 @@ describe('money', () => {
     expect(fromPaise(total)).toBe('1.00');
   });
 
-  // BUG-018: toPaise multiplies floats. Unreachable today (amounts are limited to 2 decimals); remove `.fails` once fixed.
-  it.fails('toPaise rounds a half paisa up (1.005 -> 101)', () => {
+  it('toPaise reads the digits exactly, so a half paisa rounds up (BUG-018)', () => {
     expect(toPaise('1.005')).toBe(101);
+    expect(toPaise('1.004')).toBe(100);
+    expect(toPaise('8.995')).toBe(900);
+    expect(toPaise('0.1')).toBe(10);
+  });
+
+  it('toPaise handles whole numbers, numbers, signs, spaces and exponent notation', () => {
+    expect(toPaise('1500')).toBe(150000);
+    expect(toPaise(1250.5)).toBe(125050);
+    expect(toPaise('-2.50')).toBe(-250);
+    expect(toPaise('  19.99 ')).toBe(1999);
+    expect(toPaise('.5')).toBe(50);
+    expect(toPaise('1e3')).toBe(100000);
+    expect(toPaise('9999999999.99')).toBe(999999999999);
+  });
+
+  it('toPaise is NaN for text that is not money', () => {
+    expect(toPaise('abc')).toBeNaN();
+    expect(toPaise('')).toBeNaN();
   });
 
   it('fromPaise formats two decimals, including negatives and zero', () => {
@@ -24,6 +41,11 @@ describe('money', () => {
     expect(fromPaise(5)).toBe('0.05');
     expect(fromPaise(0)).toBe('0.00');
     expect(fromPaise(-250)).toBe('-2.50');
+  });
+
+  it('fromPaise is exact for large amounts', () => {
+    expect(fromPaise(999999999999)).toBe('9999999999.99');
+    expect(fromPaise(100000050)).toBe('1000000.50');
   });
 
   it('percentOf rounds to one decimal and is null for a zero whole', () => {
@@ -35,5 +57,38 @@ describe('money', () => {
 
   it('toHundredths makes 33.33 + 33.33 + 33.34 exactly 100%', () => {
     expect(toHundredths(33.33) + toHundredths(33.33) + toHundredths(33.34)).toBe(10000);
+  });
+
+  describe('allocatePaise', () => {
+    const sum = (a: number[]) => a.reduce((t, x) => t + x, 0);
+
+    it('splits evenly when the shares are exact', () => {
+      expect(allocatePaise(1000000, [5000, 3000, 2000])).toEqual([500000, 300000, 200000]);
+    });
+
+    it('adds up to the total when the parts do not divide into whole paise (BUG-016)', () => {
+      // 1,00,000.50 at 50 / 35 / 15: 50,000.25 + 35,000.175 + 15,000.075
+      const parts = allocatePaise(10000050, [5000, 3500, 1500]);
+      expect(sum(parts)).toBe(10000050);
+      expect(parts).toEqual([5000025, 3500018, 1500007]);
+    });
+
+    it('gives the leftover paisa to the largest remainder, earlier part first on a tie', () => {
+      expect(allocatePaise(100, [3333, 3333, 3334])).toEqual([33, 33, 34]);
+      expect(allocatePaise(1, [5000, 5000])).toEqual([1, 0]);
+    });
+
+    it('always adds up to the total, whatever the amount and split', () => {
+      for (const total of [1, 7, 99, 10001, 12345678, 999999999999]) {
+        for (const split of [[3333, 3333, 3334], [5000, 3500, 1500], [10000, 0, 0], [3333, 3334, 3333], [1, 1, 9998]]) {
+          expect(sum(allocatePaise(total, split)), `${total} ${split}`).toBe(total);
+        }
+      }
+    });
+
+    it('handles a zero total and zero shares', () => {
+      expect(allocatePaise(0, [5000, 5000])).toEqual([0, 0]);
+      expect(allocatePaise(100, [10000, 0])).toEqual([100, 0]);
+    });
   });
 });

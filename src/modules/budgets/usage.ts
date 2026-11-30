@@ -1,5 +1,5 @@
 import { BUCKETS, type Bucket } from '../../domain/constants.js';
-import { fromPaise, percentOf, toPaise } from '../../utils/money.js';
+import { allocatePaise, fromPaise, percentOf, toHundredths, toPaise } from '../../utils/money.js';
 
 /** Pure usage maths: no database, so it can be unit-tested with plain objects. */
 
@@ -72,13 +72,17 @@ export function computeUsage(
   const spentIn = new Map(sums.byBucket.map((b) => [b.bucket, toPaise(b.spent)]));
   const targetSpent = new Map(sums.byTargetCategory.map((c) => [c.categoryId, toPaise(c.spent)]));
 
-  const buckets = BUCKETS.map((bucket) => {
+  // Split together, so the three limits add up to the budget to the paisa.
+  const limits =
+    budgetPaise === null || !budget ? null : allocatePaise(budgetPaise, BUCKETS.map((b) => toHundredths(budget.allocations[b])));
+
+  const buckets = BUCKETS.map((bucket, index) => {
     const bucketSpent = spentIn.get(bucket) ?? 0;
     if (budgetPaise === null || !budget) {
       return { bucket, percentAllocated: 0, limit: '0.00', spent: fromPaise(bucketSpent), percentOfQuota: null, state: 'OK' as const };
     }
     const percentAllocated = budget.allocations[bucket];
-    const limit = Math.round((budgetPaise * percentAllocated) / 100);
+    const limit = limits![index]!;
     const percentOfQuota = percentOf(bucketSpent, limit);
     // Savings is never a warning: reaching its share is good news.
     const state: BucketState =
