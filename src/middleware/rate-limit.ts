@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
-import { LOGIN_RATE_LIMIT, PASSWORD_RESET_RATE_LIMIT, REGISTER_RATE_LIMIT } from '../config/constants.js';
+import { CRON_RATE_LIMIT, LOGIN_RATE_LIMIT, PASSWORD_RESET_RATE_LIMIT, REGISTER_RATE_LIMIT } from '../config/constants.js';
 
 const tooManyAttempts = {
   error: { code: 'TOO_MANY_REQUESTS', message: 'Too many attempts. Please try again in a few minutes.' },
@@ -32,6 +32,16 @@ export const passwordResetRateLimit = rateLimit({
 
 export const registerRateLimit = rateLimit({
   ...REGISTER_RATE_LIMIT,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+  message: tooManyAttempts,
+});
+
+/** The job endpoint: 10 wrong secrets per 15 minutes per IP, then 429, so the secret can't be guessed. Right ones don't count. */
+export const cronRateLimit = rateLimit({
+  ...CRON_RATE_LIMIT,
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
