@@ -29,7 +29,7 @@ describe('app', () => {
   });
 
   it('protected routes need a session', async () => {
-    for (const path of ['/api/transactions', '/api/dashboard', '/api/budgets/2026-11']) {
+    for (const path of ['/api/transactions', '/api/dashboard', '/api/reports/spending', '/api/budgets/2026-11']) {
       expect((await request(app).get(path)).status, path).toBe(401);
     }
   });
