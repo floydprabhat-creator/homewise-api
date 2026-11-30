@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { uuidSchema } from '../../domain/common.schemas.js';
+import { newPasswordSchema } from '../../domain/password-policy.js';
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Keep the name under 80 characters'),
@@ -8,7 +9,7 @@ export const updateProfileSchema = z.object({
 /** Prove it's you with the current password or an emailed code, not both. */
 export const changePasswordSchema = z
   .object({
-    newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128, 'Password is too long'),
+    newPassword: newPasswordSchema,
     currentPassword: z.string().min(1, 'Enter your current password').optional(),
     code: z
       .string()

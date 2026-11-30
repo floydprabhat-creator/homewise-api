@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { emailSchema } from '../../domain/common.schemas.js';
+import { newPasswordSchema } from '../../domain/password-policy.js';
 
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80),
   email: emailSchema,
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  password: newPasswordSchema,
   inviteToken: z.string().optional(),
 });
 
@@ -21,7 +22,7 @@ export const resetPasswordSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/, 'Enter the 6-digit code'),
-  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128, 'Password is too long'),
+  newPassword: newPasswordSchema,
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

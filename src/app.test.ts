@@ -53,6 +53,12 @@ describe('app', () => {
     expect(res.headers['set-cookie']?.[0]).toMatch(/hw_session=;/);
   });
 
+  it('register refuses a common password with a field error (BUG-012)', async () => {
+    const res = await request(app).post('/api/auth/register').send({ name: 'Weak', email: 'weak@example.com', password: 'Password123' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields.password).toMatch(/too easy to guess/);
+  });
+
   it('login validates its body', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'not-an-email', password: '' });
     expect(res.status).toBe(400);
